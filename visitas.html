@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Visitas de mis páginas</title>
+<style>
+  :root{--bg:#111;--card:#1c1c1c;--line:#2c2c2c;--txt:#eee;--dim:#999;--acc:#e0322b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px 14px 40px}
+  h1{font-size:1.35rem;margin:0 0 4px}
+  h1 span{color:var(--acc)}
+  .sub{color:var(--dim);font-size:.9rem;margin:0 0 18px}
+  .total{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:baseline}
+  .total b{font-size:1.8rem;color:var(--acc)}
+  .fila{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px}
+  .fila a{color:var(--txt);text-decoration:none;font-weight:600;flex:1;min-width:0}
+  .fila a small{display:block;color:var(--dim);font-weight:400;font-size:.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .num{text-align:right;min-width:62px}
+  .num b{display:block;font-size:1.3rem}
+  .num i{font-style:normal;color:var(--dim);font-size:.72rem}
+  .cargando{color:var(--dim);animation:p 1s infinite alternate}
+  @keyframes p{to{opacity:.35}}
+  button{width:100%;margin-top:8px;padding:13px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-size:1rem;font-weight:600}
+  .nota{color:var(--dim);font-size:.8rem;margin-top:16px}
+</style>
+</head>
+<body>
+<h1>Visitas de <span>mis páginas</span></h1>
+<p class="sub" id="hora">Cargando…</p>
+<div class="total"><span>Total de visitas</span><b id="total">…</b></div>
+<div id="lista"></div>
+<button id="act">Actualizar</button>
+<p class="nota">«Visitas» cuenta cada vez que se abre la página. «Personas» cuenta cada navegador una sola vez, así que es una estimación.</p>
+
+<script>
+const NS='arielcoceres77';
+const PAGINAS=[
+  {k:'guardianes',n:'Los Guardianes de Formosa',u:'https://arielcoceres77.github.io/guardianesdefsa1/'},
+  {k:'dia-web',n:'DIA — Didáctica con IA',u:'https://arielcoceres77.github.io/didactica-con-IA/'},
+  {k:'tatubot',n:'TatuBot',u:'https://arielcoceres77.github.io/TatuBot/'},
+  {k:'pomberito',n:'El Pomberito Gramatical',u:'https://arielcoceres77.github.io/El-Pombero-Gramatical-Emboscada-en-El-Colorado/'},
+  {k:'pizarron',n:'El Pizarrón Sintáctico',u:'https://arielcoceres77.github.io/El_Pizarr-n_Sint-ctico/'},
+  {k:'unabomber',n:'El Unabomber Formoseño',u:'https://arielcoceres77.github.io/unabomber/'}
+];
+const lista=document.getElementById('lista');
+const valores={};
+
+async function leer(clave,intentos=3){
+  for(let i=0;i<intentos;i++){
+    const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),25000);
+    try{
+      const r=await fetch(`https://abacus.jasoncameron.dev/get/${NS}/${clave}`,{signal:ctrl.signal,cache:'no-store'});
+      clearTimeout(t);
+      if(r.status===404)return 0;
+      if(r.ok){const j=await r.json();return Number(j.value)||0;}
+    }catch(e){clearTimeout(t);}
+    await new Promise(r=>setTimeout(r,1500));
+  }
+  return null;
+}
+
+function ordenar(){
+  [...lista.children].sort((a,b)=>(valores[b.dataset.k]??-1)-(valores[a.dataset.k]??-1)).forEach(f=>lista.appendChild(f));
+  document.getElementById('total').textContent=Object.values(valores).reduce((a,b)=>a+b,0);
+}
+
+async function cargar(){
+  lista.innerHTML='';
+  for(const k in valores)delete valores[k];
+  document.getElementById('total').textContent='…';
+  document.getElementById('hora').textContent='Cargando… (puede tardar unos segundos)';
+  PAGINAS.forEach(p=>{
+    const f=document.createElement('div');f.className='fila';f.dataset.k=p.k;
+    f.innerHTML=`<a href="${p.u}" target="_blank" rel="noopener">${p.n}<small>${p.u.replace('https://','')}</small></a>
+      <div class="num"><b class="v cargando">…</b><i>visitas</i></div>
+      <div class="num"><b class="u cargando">…</b><i>personas</i></div>`;
+    lista.appendChild(f);
+  });
+  await Promise.all(PAGINAS.map(async p=>{
+    const f=lista.querySelector(`[data-k="${p.k}"]`);
+    const [v,u]=await Promise.all([leer(p.k),leer(p.k+'-unicos')]);
+    const ev=f.querySelector('.v'),eu=f.querySelector('.u');
+    ev.classList.remove('cargando');eu.classList.remove('cargando');
+    ev.textContent=v??'—';eu.textContent=u??'—';
+    if(v!==null){valores[p.k]=v;ordenar();}
+  }));
+  ordenar();
+  document.getElementById('hora').textContent='Actualizado a las '+new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+}
+document.getElementById('act').onclick=cargar;
+cargar();
+</script>
+</body>
+</html>
